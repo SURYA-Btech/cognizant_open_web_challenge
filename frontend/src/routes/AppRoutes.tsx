@@ -9,6 +9,15 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { RoleRoute } from './RoleRoute';
 
 import { LandingPage } from '@/pages/public/LandingPage';
+import { PublicAssistantPage } from '@/pages/public/PublicAssistantPage';
+import { ContactPage } from '@/pages/public/ContactPage';
+import { LLMSettingsPage } from '@/pages/public/LLMSettingsPage';
+import { EnrollmentPage } from '@/pages/public/services/EnrollmentPage';
+import { PublicPremiumCalculatorPage } from '@/pages/public/services/PublicPremiumCalculatorPage';
+import { PolicyComparisonPage } from '@/pages/public/services/PolicyComparisonPage';
+import { PolicyDetailsPage } from '@/pages/public/services/PolicyDetailsPage';
+import { PublicClaimsPage } from '@/pages/public/services/PublicClaimsPage';
+import { AccidentAssistancePage } from '@/pages/public/services/AccidentAssistancePage';
 import { RoleSelectionPage } from '@/pages/public/RoleSelectionPage';
 import { LoginPage } from '@/pages/public/LoginPage';
 
@@ -62,9 +71,20 @@ import { AssistantPage } from '@/pages/assistant/AssistantPage';
 
 export const AppRoutes: React.FC = () => (
   <Routes>
+    {/* Full-height Public AI Assistant Route (No Login Required) */}
+    <Route path="/assistant" element={<PublicAssistantPage />} />
+
     {/* Public Routes */}
     <Route element={<PublicLayout />}>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/services/enrollment" element={<EnrollmentPage />} />
+      <Route path="/services/premium-calculator" element={<PublicPremiumCalculatorPage />} />
+      <Route path="/services/policy-comparison" element={<PolicyComparisonPage />} />
+      <Route path="/services/policy-details" element={<PolicyDetailsPage />} />
+      <Route path="/services/claims" element={<PublicClaimsPage />} />
+      <Route path="/services/accident-assistance" element={<AccidentAssistancePage />} />
+      <Route path="/settings/llm" element={<LLMSettingsPage />} />
+      <Route path="/contact" element={<ContactPage />} />
       <Route path="/roles" element={<RoleSelectionPage />} />
       <Route path="/login" element={<LoginPage />} />
     </Route>
