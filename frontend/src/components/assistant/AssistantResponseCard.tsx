@@ -5,12 +5,15 @@ import {
   Calculator,
   CheckCircle2,
   FileCheck2,
+  Receipt,
+  ShieldAlert,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import type { AssistantAction, ChatMessage } from '@/types/agent';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { formatINR } from '@/utils/currency';
 import { formatDate } from '@/utils/dates';
 
@@ -26,6 +29,174 @@ export const AssistantResponseCard: React.FC<AssistantResponseCardProps> = ({
   const data = message.data as Record<string, unknown> | undefined;
   if (!data || !message.responseType || message.responseType === 'text') {
     return null;
+  }
+
+  // CORE HOSPITAL VERIFICATION RESULT CARD (PAT1001 / POL1001)
+  if (message.responseType === 'patient_verification') {
+    const eligible = String(data.cashless_eligibility) === 'Eligible';
+    return (
+      <div className="mt-2.5 overflow-hidden rounded-xl border border-teal-200 bg-white shadow-sm text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#0A4D68] to-[#0D9488] px-3.5 py-2.5 text-white">
+          <span className="flex items-center gap-1.5 font-bold">
+            <ShieldCheck className="h-4 w-4 text-teal-200" />
+            Insurance Verification Result
+          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+              {String(data.request_id)}
+            </span>
+            <Badge className="bg-amber-300/95 text-slate-900 border-0 text-[9px] font-bold">
+              Demo Mode
+            </Badge>
+          </div>
+        </div>
+
+        <div className="p-3.5 space-y-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+            <div>
+              <p className="text-[10px] text-brand-muted">Patient ID</p>
+              <p className="font-mono font-bold text-[#0A4D68]">{String(data.patient_id)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Patient Name</p>
+              <p className="font-bold text-brand-text">{String(data.patient_name)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Policy Number</p>
+              <p className="font-mono font-bold text-brand-navy">{String(data.policy_number)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Insurance Company</p>
+              <p className="font-semibold text-brand-text">{String(data.insurance_company)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Policy Status</p>
+              <StatusBadge status={String(data.policy_status)} className="mt-0.5" />
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Verification Status</p>
+              <StatusBadge status={String(data.verification_status)} className="mt-0.5" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-teal-50/60 border border-teal-100 p-3 sm:grid-cols-4">
+            <div>
+              <p className="text-[10px] text-brand-muted">Total Coverage</p>
+              <p className="font-bold text-brand-navy">{formatINR(Number(data.total_coverage || 0))}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Used Coverage</p>
+              <p className="font-semibold text-amber-700">{formatINR(Number(data.used_coverage || 0))}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Remaining Coverage</p>
+              <p className="font-extrabold text-teal-700">{formatINR(Number(data.remaining_coverage || 0))}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-brand-muted">Cashless Eligibility</p>
+              <Badge variant={eligible ? 'success' : 'error'} className="mt-0.5">
+                {String(data.cashless_eligibility)}
+              </Badge>
+            </div>
+          </div>
+
+          {Boolean(data.applicable_limit) && (
+            <p className="text-[11px] text-brand-muted">
+              <strong className="text-brand-text">Applicable Limits:</strong> {String(data.applicable_limit)}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // HOSPITAL BILL SUMMARY CARD
+  if (message.responseType === 'bill_summary') {
+    return (
+      <div className="mt-2.5 rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 text-xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 font-bold text-brand-navy">
+            <Receipt className="h-4 w-4 text-brand-blue" />
+            Bill Summary • {String(data.bill_number)}
+          </span>
+          <StatusBadge status={String(data.claim_status)} />
+        </div>
+        <p className="text-brand-muted">
+          {String(data.patient_name)} ({String(data.patient_id)}) — {String(data.treatment)}
+        </p>
+        <div className="grid grid-cols-3 gap-2 rounded-lg bg-white p-2.5 border border-slate-200">
+          <div>
+            <p className="text-[10px] text-brand-muted">Total Bill</p>
+            <p className="font-bold text-brand-navy">{formatINR(Number(data.total_amount || 0))}</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-brand-muted">Est. Insurance</p>
+            <p className="font-bold text-teal-700">{formatINR(Number(data.estimated_insurance_coverage || 0))}</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-brand-muted">Est. Patient Payable</p>
+            <p className="font-bold text-brand-text">{formatINR(Number(data.estimated_patient_payable || 0))}</p>
+          </div>
+        </div>
+        <p className="text-[10px] text-amber-800">
+          Estimated coverage is indicative only; approved coverage must come from the insurance backend.
+        </p>
+      </div>
+    );
+  }
+
+  // PENDING HOSPITAL REQUESTS CARD
+  if (message.responseType === 'pending_requests') {
+    const requests = (data.requests as Array<Record<string, unknown>>) ?? [];
+    return (
+      <div className="mt-2.5 rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-2">
+        <p className="font-bold text-brand-navy">Hospital Requests ({requests.length})</p>
+        {requests.length === 0 ? (
+          <p className="text-brand-muted">No matching requests found.</p>
+        ) : (
+          <div className="space-y-1.5">
+            {requests.map((r) => (
+              <div key={String(r.request_id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 border border-slate-100">
+                <div>
+                  <span className="font-mono font-bold text-[#0A4D68]">{String(r.request_id)}</span>
+                  <span className="ml-2 font-medium">{String(r.patient_name)} ({String(r.request_type)})</span>
+                </div>
+                <StatusBadge status={String(r.status)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // FRAUD SUMMARY CARD (Insurance AI Assistant)
+  if (message.responseType === 'fraud_summary') {
+    const alerts = (data.alerts as Array<Record<string, unknown>>) ?? [];
+    return (
+      <div className="mt-2.5 rounded-xl border border-red-200 bg-red-50/40 p-3 text-xs space-y-2">
+        <p className="flex items-center gap-1.5 font-bold text-red-900">
+          <ShieldAlert className="h-4 w-4 text-status-error" />
+          Flagged Fraud Risk Alerts ({alerts.length})
+        </p>
+        <div className="space-y-2">
+          {alerts.map((a) => (
+            <div key={String(a.alert_id)} className="rounded-lg border border-red-100 bg-white p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-bold text-brand-navy">{String(a.alert_id)} • {String(a.patient_name)}</span>
+                <Badge variant={Number(a.risk_score) >= 65 ? 'error' : 'warning'}>
+                  Risk Score: {String(a.risk_score)}/100
+                </Badge>
+              </div>
+              <p className="mt-1 text-[11px] text-brand-muted">{String(a.reason)}</p>
+              <p className="mt-1 text-[10px] font-semibold">
+                {String(a.hospital_name)} • Flagged: {formatINR(Number(a.flagged_amount || 0))}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (message.responseType === 'policy_details') {
@@ -214,7 +385,7 @@ export const AssistantResponseCard: React.FC<AssistantResponseCardProps> = ({
       return (
         <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
-          Request submitted to the mock claims workflow. Reference: CLM-2026-MOCK.
+          Request submitted to the shared mock workflow (Demo Mode).
         </div>
       );
     }
@@ -233,6 +404,9 @@ export const AssistantResponseCard: React.FC<AssistantResponseCardProps> = ({
           {String(data.title || 'Confirm Action')}
         </p>
         <div className="mt-2 space-y-1 text-[11px] text-brand-text">
+          {Boolean(data.patient_id) && (
+            <p>Patient: <strong>{String(data.patient_name)} ({String(data.patient_id)})</strong></p>
+          )}
           <p>Policy: <strong>{String(data.policy_number)}</strong> ({String(data.claim_type)})</p>
           <p>Hospital: <strong>{String(data.hospital_name)}</strong></p>
           <p>Estimated Amount: <strong>{formatINR(Number(data.estimated_amount || 0))}</strong></p>
@@ -244,10 +418,10 @@ export const AssistantResponseCard: React.FC<AssistantResponseCardProps> = ({
               size="sm"
               variant={
                 action.type === 'confirm'
-                  ? 'default'
+                  ? 'teal'
                   : action.type === 'cancel'
                     ? 'outline'
-                    : 'teal'
+                    : 'default'
               }
               onClick={() => onAction(action, message.id)}
             >

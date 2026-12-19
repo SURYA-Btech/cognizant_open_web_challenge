@@ -23,6 +23,11 @@ import { SupportPage } from '@/pages/customer/SupportPage';
 import { CustomerDocuments, CustomerProfile } from '@/pages/customer/CustomerProfile';
 
 import { HospitalDashboard } from '@/pages/hospital/HospitalDashboard';
+import { HospitalPatients } from '@/pages/hospital/HospitalPatients';
+import { PatientDetails } from '@/pages/hospital/PatientDetails';
+import { HospitalBills } from '@/pages/hospital/HospitalBills';
+import { HospitalDocuments } from '@/pages/hospital/HospitalDocuments';
+import { HospitalNotifications } from '@/pages/hospital/HospitalNotifications';
 import { PatientVerification } from '@/pages/hospital/PatientVerification';
 import { BulkVerification } from '@/pages/hospital/BulkVerification';
 import { PreAuthorizationPage } from '@/pages/hospital/PreAuthorization';
@@ -31,6 +36,8 @@ import { InsuranceCommunication } from '@/pages/hospital/InsuranceCommunication'
 import { HospitalProfile, HospitalReports } from '@/pages/hospital/HospitalReports';
 
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
+import { HospitalRequestsPage } from '@/pages/admin/HospitalRequestsPage';
+import { FraudAlertsPage } from '@/pages/admin/FraudAlertsPage';
 import { ClaimsAdministration } from '@/pages/admin/ClaimsAdministration';
 import { AgentMonitoring } from '@/pages/admin/AgentMonitoring';
 import {
@@ -64,7 +71,7 @@ export const AppRoutes: React.FC = () => (
 
     {/* Protected Routes */}
     <Route element={<ProtectedRoute />}>
-      {/* Customer Portal */}
+      {/* Customer Portal (Secondary) */}
       <Route element={<RoleRoute allowedRoles={['customer']} />}>
         <Route path="/customer" element={<CustomerLayout />}>
           <Route index element={<CustomerDashboard />} />
@@ -81,40 +88,48 @@ export const AppRoutes: React.FC = () => (
         </Route>
       </Route>
 
-      {/* Hospital Portal */}
+      {/* System A: Hospital Workspace (Primary — NovaCare Hospital) */}
       <Route element={<RoleRoute allowedRoles={['hospital']} />}>
         <Route path="/hospital" element={<HospitalLayout />}>
           <Route index element={<HospitalDashboard />} />
+          <Route path="patients" element={<HospitalPatients />} />
+          <Route path="patients/:patientId" element={<PatientDetails />} />
+          <Route path="bills" element={<HospitalBills />} />
           <Route path="verification" element={<PatientVerification />} />
           <Route path="bulk-verification" element={<BulkVerification />} />
           <Route path="pre-authorization" element={<PreAuthorizationPage />} />
           <Route path="claims" element={<HospitalClaims />} />
+          <Route path="documents" element={<HospitalDocuments />} />
           <Route path="communication" element={<InsuranceCommunication />} />
+          <Route path="notifications" element={<HospitalNotifications />} />
           <Route path="reports" element={<HospitalReports />} />
           <Route path="assistant" element={<AssistantPage />} />
           <Route path="profile" element={<HospitalProfile />} />
         </Route>
       </Route>
 
-      {/* Insurance Admin Portal */}
+      {/* System B: Insurance Company Workspace (Primary — MediSure AI) */}
       <Route element={<RoleRoute allowedRoles={['admin']} />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />
           <Route path="customers" element={<CustomerManagement />} />
           <Route path="policies" element={<PolicyManagement />} />
           <Route path="applications" element={<ApplicationsAdmin />} />
+          <Route path="hospital-requests" element={<HospitalRequestsPage />} />
           <Route path="claims" element={<ClaimsAdministration />} />
           <Route path="pre-authorizations" element={<PreAuthAdmin />} />
+          <Route path="fraud-alerts" element={<FraudAlertsPage />} />
           <Route path="hospitals" element={<HospitalNetworkAdmin />} />
           <Route path="corporates" element={<CorporateAccountsAdmin />} />
           <Route path="agents" element={<AgentMonitoring />} />
+          <Route path="assistant" element={<AssistantPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
       </Route>
 
-      {/* Corporate Client Portal */}
+      {/* Corporate Client Portal (Secondary) */}
       <Route element={<RoleRoute allowedRoles={['corporate']} />}>
         <Route path="/corporate" element={<CorporateLayout />}>
           <Route index element={<CorporateDashboard />} />

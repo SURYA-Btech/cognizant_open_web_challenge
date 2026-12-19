@@ -3,37 +3,60 @@ import type { UserRole } from './auth';
 export type AssistantResponseType =
   | 'text'
   | 'policy_details'
+  | 'patient_verification'
+  | 'bill_summary'
   | 'premium_quote'
   | 'hospital_results'
   | 'claim_status'
+  | 'cashless_request'
   | 'verification_results'
   | 'confirmation_required'
   | 'application_status'
+  | 'fraud_summary'
+  | 'pending_requests'
   | 'error';
 
 export interface AssistantAction {
   label: string;
-  type: 'navigate' | 'confirm' | 'cancel' | 'edit' | 'retry';
+  type: 'navigate' | 'confirm' | 'cancel' | 'edit' | 'retry' | 'download_report' | 'submit_cashless' | 'submit_claim';
   path?: string;
   payload?: Record<string, unknown>;
 }
 
 export interface AgentActivityStep {
   label: string;
-  status: 'completed' | 'active' | 'pending' | 'error';
+  status: 'completed' | 'active' | 'pending' | 'error' | 'manual_review';
   agent?: string;
+  receivingAgent?: string;
+  taskType?: string;
+  timestamp?: string;
   durationMs?: number;
+  summary?: string;
+}
+
+export interface PatientChatContext {
+  patientId: string;
+  patientName: string;
+  policyNumber: string;
+  hospitalId: string;
+  hospitalName: string;
+  insuranceCompany: string;
+  treatment?: string;
+  billNumber?: string;
 }
 
 export interface AssistantChatRequest {
   conversation_id: string;
   message: string;
   role: UserRole;
+  request_id?: string;
+  patient_context?: PatientChatContext;
   context?: Record<string, unknown>;
 }
 
 export interface AssistantChatResponse {
   conversation_id: string;
+  request_id?: string;
   message: string;
   agent: string;
   response_type: AssistantResponseType;
@@ -41,6 +64,7 @@ export interface AssistantChatResponse {
   actions?: AssistantAction[];
   activity_steps?: AgentActivityStep[];
   timestamp: string;
+  is_simulated?: boolean;
 }
 
 export interface ChatMessage {
@@ -48,12 +72,14 @@ export interface ChatMessage {
   sender: 'user' | 'assistant';
   text: string;
   timestamp: string;
+  requestId?: string;
   agent?: string;
   responseType?: AssistantResponseType;
   data?: Record<string, unknown>;
   actions?: AssistantAction[];
   activitySteps?: AgentActivityStep[];
   isError?: boolean;
+  isSimulated?: boolean;
   confirmedState?: 'confirmed' | 'cancelled';
 }
 
@@ -62,6 +88,7 @@ export interface Conversation {
   title: string;
   role: UserRole;
   updatedAt: string;
+  patientContext?: PatientChatContext;
   messages: ChatMessage[];
 }
 
@@ -69,6 +96,9 @@ export interface AgentStatusCard {
   id: string;
   name: string;
   key: string;
+  role?: string;
+  currentTask?: string;
+  activeRequestId?: string;
   description: string;
   availability: 'Operational' | 'Degraded' | 'Maintenance';
   requestsProcessed: number;

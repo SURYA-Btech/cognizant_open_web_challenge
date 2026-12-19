@@ -17,8 +17,9 @@ import { AssistantChatWorkspace } from '@/components/assistant/AssistantChatWork
 import { useAuth } from '@/hooks/useAuth';
 import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/utils/cn';
-import { ROLE_LABELS } from '@/utils/constants';
+import { API_CONFIG, ROLE_LABELS } from '@/utils/constants';
 import { formatTimeAgo } from '@/utils/dates';
+import { Badge } from '@/components/ui/badge';
 
 export interface NavItem {
   label: string;
@@ -30,9 +31,18 @@ export interface NavItem {
 interface PortalLayoutProps {
   navItems: NavItem[];
   portalTitle: string;
+  brandSubtitle?: string;
+  themeVariant?: 'default' | 'hospital' | 'insurance';
 }
 
-export const PortalLayout: React.FC<PortalLayoutProps> = ({ navItems, portalTitle }) => {
+export const PortalLayout: React.FC<PortalLayoutProps> = ({
+  navItems,
+  portalTitle,
+  brandSubtitle,
+  themeVariant = 'default',
+}) => {
+  const isHospital = themeVariant === 'hospital';
+  const isInsurance = themeVariant === 'insurance';
   const { user, logout } = useAuth();
   const { notifications, unreadCount, markAllRead, assistantOpen, setAssistantOpen } =
     useNotifications();
@@ -66,10 +76,37 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ navItems, portalTitl
   };
 
   const sidebarContent = (isMobile = false) => (
-    <div className="flex h-full flex-col bg-brand-navy text-white">
+    <div
+      className={cn(
+        'flex h-full flex-col',
+        isHospital
+          ? 'bg-gradient-to-b from-[#0A4D68] via-[#0B5C75] to-[#083D52] text-white'
+          : isInsurance
+            ? 'bg-gradient-to-b from-[#0A1F44] via-[#102C5A] to-[#071631] text-white'
+            : 'bg-brand-navy text-white',
+      )}
+    >
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
         <Link to={`/${user.role}`} onClick={() => setMobileMenuOpen(false)}>
-          <Logo compact={!isMobile && collapsed} dark />
+          {isHospital ? (
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-400/20 text-teal-200 border border-teal-300/30 font-extrabold text-sm">
+                N+
+              </span>
+              {(isMobile || !collapsed) && (
+                <span className="leading-tight">
+                  <span className="block text-sm font-extrabold tracking-tight text-white">
+                    NovaCare Hospital
+                  </span>
+                  <span className="block text-[10px] font-medium text-teal-200">
+                    System A • Clinical & TPA
+                  </span>
+                </span>
+              )}
+            </div>
+          ) : (
+            <Logo compact={!isMobile && collapsed} dark />
+          )}
         </Link>
         {isMobile ? (
           <button
@@ -93,9 +130,16 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ navItems, portalTitl
       </div>
 
       {(!collapsed || isMobile) && (
-        <div className="mx-3 mt-3 rounded-lg bg-white/10 px-3 py-2 text-[11px]">
-          <p className="font-bold text-teal-300 uppercase tracking-wider">{ROLE_LABELS[user.role]}</p>
-          <p className="truncate text-blue-100 mt-0.5">{user.organization || portalTitle}</p>
+        <div
+          className={cn(
+            'mx-3 mt-3 rounded-lg px-3 py-2 text-[11px]',
+            isHospital ? 'bg-teal-400/15 border border-teal-300/20' : 'bg-white/10',
+          )}
+        >
+          <p className="font-bold text-teal-300 uppercase tracking-wider">
+            {isHospital ? 'Hospital Staff Workspace' : isInsurance ? 'Insurance Company HQ' : ROLE_LABELS[user.role]}
+          </p>
+          <p className="truncate text-blue-100 mt-0.5">{brandSubtitle || user.organization || portalTitle}</p>
         </div>
       )}
 
@@ -203,13 +247,26 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ navItems, portalTitl
               />
             </form>
 
+            <Badge
+              variant={API_CONFIG.useMocks ? 'warning' : 'success'}
+              className="hidden sm:inline-flex text-[10px] font-bold"
+              title={API_CONFIG.useMocks ? 'Simulated data stored locally in this browser' : 'Connected to backend API'}
+            >
+              {API_CONFIG.useMocks ? 'DEMO MODE' : 'LIVE API'}
+            </Badge>
+
             <button
               type="button"
               onClick={() => setAssistantOpen(!assistantOpen)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg ai-gradient px-3 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
+              className={cn(
+                'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-95',
+                isHospital ? 'bg-gradient-to-r from-[#0D9488] to-[#0284C7]' : 'ai-gradient',
+              )}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Ask AI</span>
+              <span className="hidden sm:inline">
+                {isHospital ? 'Hospital AI' : isInsurance ? 'Insurance AI' : 'Ask AI'}
+              </span>
             </button>
 
             <div className="relative">

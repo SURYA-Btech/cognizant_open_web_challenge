@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Upload } from 'lucide-react';
 import { authorizationService } from '@/services/api/hospitalService';
+import { hospitalRequestService } from '@/services/api/hospitalRequestService';
+import { patientService } from '@/services/api/patientService';
 import type { PreAuthorization } from '@/types/hospital';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { ActivityTimeline } from '@/components/common/ActivityTimeline';
 import { FileUploadDropzone } from '@/components/forms/FileUploadDropzone';
 import { LoadingSkeleton } from '@/components/common/EmptyState';
-import { Card } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import {
@@ -23,65 +27,154 @@ import { formatINR } from '@/utils/currency';
 import { formatDate, formatDateTime } from '@/utils/dates';
 
 export const PreAuthorizationPage: React.FC = () => {
+  const [params] = useSearchParams();
+  const patientIdParam = params.get('patientId');
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['pre-auths'],
     queryFn: () => authorizationService.getPreAuthorizations(),
   });
+  const { data: sharedRequests = [] } = useQuery({
+    queryKey: ['hospital-requests'],
+    queryFn: () => hospitalRequestService.getHospitalRequests(),
+  });
+  const { data: patients = [] } = useQuery({
+    queryKey: ['hospital-patients'],
+    queryFn: () => patientService.getPatients(),
+  });
 
   const [selected, setSelected] = useState<PreAuthorization | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [patientRef, setPatientRef] = useState('PAT-9001');
-  const [patientName, setPatientName] = useState('Arjun Nair');
-  const [policyNumber, setPolicyNumber] = useState('MS-10051');
-  const [admissionDate, setAdmissionDate] = useState(new Date().toISOString().slice(0, 10));
+  const [patientRef, setPatientRef] = useState('PAT1001');
+  const [patientName, setPatientName] = useState('Aarav Kumar');
+  const [policyNumber, setPolicyNumber] = useState('POL1001');
+  const [admissionDate] = useState(new Date().toISOString().slice(0, 10));
   const [treatment, setTreatment] = useState(TREATMENT_CATEGORIES[0]);
-  const [estimatedCost, setEstimatedCost] = useState(180000);
+  const [treatmentDesc, setTreatmentDesc] = useState('Coronary Angiography & Cardiac Observation');
+  const [estimatedCost, setEstimatedCost] = useState(75000);
+  const [verifRef, setVerifRef] = useState('REQ1001');
   const [notes, setNotes] = useState('');
-  const [documents, setDocuments] = useState<string[]>(['Clinical_Estimate.pdf']);
+  const [documents, setDocuments] = useState<string[]>(['Clinical_Estimate.pdf', 'Policy_HealthCard.pdf']);
+
+  useEffect(() => {
+    if (!patientIdParam || patients.length === 0) return;
+    const match = patients.find((p) => p.id.toUpperCase() === patientIdParam.toUpperCase());
+    if (match) {
+      setPatientRef(match.id);
+      setPatientName(match.name);
+      setPolicyNumber(match.policyNumber);
+      setTreatment(match.treatmentCategory);
+      setTreatmentDesc(match.treatment);
+      setVerifRef(match.lastVerificationRef ?? '');
+      setNewOpen(true);
+    }
+  }, [patientIdParam, patients]);
 
   if (isLoading) return <LoadingSkeleton />;
 
-  const handleSave = async (asDraft: boolean) => {
-    const created = await authorizationService.createPreAuth({
-      patientReference: patientRef,
-      patientName,
-      policyNumber,
-      hospitalId: 'HOSP-01',
-      hospitalName: 'NovaCare Multispeciality Hospital',
-      admissionDate,
-      treatmentCategory: treatment,
-      estimatedCost: Number(estimatedCost),
-      status: asDraft ? 'Draft' : 'Submitted',
-      documents,
-      notes,
-    });
-    await queryClient.invalidateQueries({ queryKey: ['pre-auths'] });
-    setNewOpen(false);
-    toast({
-      title: asDraft ? 'Pre-auth draft saved' : 'Pre-authorization submitted',
-      description: `Reference ${created.referenceNumber} created.`,
-      variant: 'success',
-    });
+  const handleConfirmSubmit = async () => {
+    setIsSubmitting(true);
+    try {
+      const createdReq = await hospitalRequestService.submitHospitalRequest({
+        patientId: patientRef,
+        patientName,
+        policyNumber,
+        requestType: 'Cashless Eligibility',
+        treatmentDescription: treatmentDesc || treatment,
+        estimatedCost: Number(estimatedCost),
+        verificationReference: verifRef || undefined,
+        supportingDocuments: documents,
+      });
+
+      await authorizationService.createPreAuth({
+        patientReference: patientRef,
+        patientName,
+        policyNumber,
+        hospitalId: 'HOSP-01',
+        hospitalName: 'NovaCare Hospital',
+        admissionDate,
+        treatmentCategory: treatment,
+        estimatedCost: Number(estimatedCost),
+        status: 'Submitted',
+        documents,
+        notes: `${notes} (Linked Ref: ${createdReq.requestId})`.trim(),
+      });
+
+      await queryClient.invalidateQueries({ queryKey: ['pre-auths'] });
+      await queryClient.invalidateQueries({ queryKey: ['hospital-requests'] });
+      setConfirmOpen(false);
+      setNewOpen(false);
+      toast({
+        title: 'Cashless request submitted (Demo Mode)',
+        description: `Reference ${createdReq.requestId} is now visible in MediSure AI Hospital Requests.`,
+        variant: 'success',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-extrabold text-brand-navy">Cashless Pre-Authorization</h2>
+          <h2 className="text-xl font-extrabold text-[#0A4D68]">Cashless Treatment Requests &amp; Pre-Auth</h2>
           <p className="text-xs text-brand-muted">
-            Submit and track cashless authorization requests before planned or emergency admission.
+            Requests submitted here appear immediately inside the Insurance Company&apos;s Hospital Requests queue (shared localStorage in Demo Mode).
           </p>
         </div>
-        <Button size="sm" onClick={() => setNewOpen(true)}>
+        <Button size="sm" variant="teal" onClick={() => setNewOpen(true)}>
           <Plus className="h-4 w-4" />
-          New Pre-Authorization
+          New Cashless Request
         </Button>
       </div>
 
+      {/* Live Synced Hospital Requests Tracker */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Submitted Insurance Requests — Live Sync Status ({sharedRequests.length})</CardTitle>
+          <CardDescription>
+            Status updates made by MediSure AI Insurance employees appear here automatically.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-brand-muted">
+              <tr>
+                <th className="px-3 py-2.5">Request ID</th>
+                <th className="px-3 py-2.5">Patient</th>
+                <th className="px-3 py-2.5">Policy</th>
+                <th className="px-3 py-2.5">Request Type</th>
+                <th className="px-3 py-2.5">Est. Cost</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">Insurance Remarks</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {sharedRequests.map((req) => (
+                <tr key={req.id} className="hover:bg-slate-50">
+                  <td className="px-3 py-2.5 font-mono font-bold text-[#0A4D68]">{req.requestId}</td>
+                  <td className="px-3 py-2.5 font-semibold">{req.patientName}<span className="block text-[10px] font-normal font-mono text-brand-muted">{req.patientId}</span></td>
+                  <td className="px-3 py-2.5 font-mono">{req.policyNumber}</td>
+                  <td className="px-3 py-2.5">{req.requestType}</td>
+                  <td className="px-3 py-2.5 font-semibold">{req.estimatedCost ? formatINR(req.estimatedCost) : '—'}</td>
+                  <td className="px-3 py-2.5"><StatusBadge status={req.requestStatus} /></td>
+                  <td className="px-3 py-2.5 max-w-[260px] text-[11px] text-brand-muted">
+                    {req.reviewRemarks || req.agentSummary || 'Awaiting insurer review'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      {/* Existing Pre-Authorization Cards */}
       <div className="grid gap-4 md:grid-cols-2">
         {items.map((pa) => (
           <Card key={pa.id} className="p-5 flex flex-col gap-3">
@@ -162,31 +255,23 @@ export const PreAuthorizationPage: React.FC = () => {
                     status: t.status,
                   }))}
                 />
-                {selected.conditions && selected.conditions.length > 0 && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
-                    <p className="font-bold mb-1">Conditions / Queries</p>
-                    <ul className="list-disc pl-4 space-y-0.5">
-                      {selected.conditions.map((c) => <li key={c}>{c}</li>)}
-                    </ul>
-                  </div>
-                )}
               </div>
             </>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* New Pre-Auth Modal */}
+      {/* New Cashless Treatment Request Modal */}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
         <DialogContent maxWidthClass="max-w-xl">
           <DialogHeader>
-            <DialogTitle>Request Cashless Pre-Authorization</DialogTitle>
-            <DialogDescription>Submits to the mock insurer pre-auth queue</DialogDescription>
+            <DialogTitle>Submit Cashless Treatment Request</DialogTitle>
+            <DialogDescription>Submits to MediSure AI Insurance Company&apos;s Hospital Requests queue (Demo Mode)</DialogDescription>
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label>Patient Reference</Label>
+                <Label>Patient ID</Label>
                 <Input value={patientRef} onChange={(e) => setPatientRef(e.target.value)} />
               </div>
               <div className="space-y-1">
@@ -198,8 +283,8 @@ export const PreAuthorizationPage: React.FC = () => {
                 <Input value={policyNumber} onChange={(e) => setPolicyNumber(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label>Admission Date</Label>
-                <Input type="date" value={admissionDate} onChange={(e) => setAdmissionDate(e.target.value)} />
+                <Label>Previous Verification Ref</Label>
+                <Input value={verifRef} onChange={(e) => setVerifRef(e.target.value)} placeholder="e.g., REQ1001" />
               </div>
               <div className="space-y-1">
                 <Label>Treatment Category</Label>
@@ -208,7 +293,7 @@ export const PreAuthorizationPage: React.FC = () => {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Estimated Cost (₹)</Label>
+                <Label>Estimated Treatment Cost (₹)</Label>
                 <Input
                   type="number"
                   value={estimatedCost}
@@ -216,22 +301,39 @@ export const PreAuthorizationPage: React.FC = () => {
                 />
               </div>
             </div>
+            <div className="space-y-1">
+              <Label>Treatment Description</Label>
+              <Input value={treatmentDesc} onChange={(e) => setTreatmentDesc(e.target.value)} />
+            </div>
             <FileUploadDropzone
               files={documents}
               onAddFiles={(names) => setDocuments((p) => [...p, ...names])}
               onRemoveFile={(i) => setDocuments((p) => p.filter((_, idx) => idx !== i))}
             />
             <div className="space-y-1">
-              <Label>Additional Clinical Notes</Label>
+              <Label>Clinical Notes</Label>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => handleSave(true)}>Save Draft</Button>
-              <Button variant="teal" onClick={() => handleSave(false)}>Submit Request</Button>
+              <Button variant="outline" onClick={() => setNewOpen(false)}>Cancel</Button>
+              <Button variant="teal" onClick={() => setConfirmOpen(true)}>
+                Review &amp; Submit Request
+              </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Confirm Cashless Request Submission"
+        description={`Send cashless request for ${patientName} (${patientRef}, Policy ${policyNumber}) for estimated ${formatINR(Number(estimatedCost))} to MediSure AI Insurance Company?`}
+        confirmLabel="Confirm & Send Request"
+        confirmVariant="teal"
+        isLoading={isSubmitting}
+        onConfirm={handleConfirmSubmit}
+      />
     </div>
   );
 };

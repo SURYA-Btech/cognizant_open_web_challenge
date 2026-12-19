@@ -10,6 +10,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { verificationService } from '@/services/api/verificationService';
+import { hospitalRequestService } from '@/services/api/hospitalRequestService';
+import { AgentCommTimeline } from '@/components/agents/AgentCommTimeline';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +37,11 @@ export const InsuranceCommunication: React.FC = () => {
     queryKey: ['bulk-batches'],
     queryFn: () => verificationService.getBulkBatches(),
   });
+  const { data: hospitalRequests = [] } = useQuery({
+    queryKey: ['hospital-requests'],
+    queryFn: () => hospitalRequestService.getHospitalRequests(),
+  });
+  const latestRequest = hospitalRequests[0];
 
   const activeBatch = batches[0];
   const [message, setMessage] = useState('');
@@ -173,6 +180,42 @@ export const InsuranceCommunication: React.FC = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Live Request A2A Communication Trace */}
+      {latestRequest && (
+        <Card className="p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#0A4D68]">
+                Latest A2A Request Trace — {latestRequest.requestId} ({latestRequest.patientName})
+              </h3>
+              <p className="text-[11px] text-brand-muted">
+                {latestRequest.requestType} • Policy {latestRequest.policyNumber}
+              </p>
+            </div>
+            <StatusBadge status={latestRequest.requestStatus} />
+          </div>
+          <AgentCommTimeline
+            steps={latestRequest.events.map((e) => ({
+              label: e.action,
+              status:
+                e.status === 'Failed'
+                  ? 'error'
+                  : e.status === 'Manual Review Required'
+                    ? 'manual_review'
+                    : 'completed',
+              agent: e.sendingAgent,
+              receivingAgent: e.receivingAgent,
+              taskType: e.taskType,
+              timestamp: e.timestamp,
+              durationMs: e.durationMs,
+              summary: e.summary,
+            }))}
+            requestId={latestRequest.requestId}
+            defaultExpanded
+          />
+        </Card>
+      )}
 
       {/* Structured Verification Results */}
       {activeBatch && (

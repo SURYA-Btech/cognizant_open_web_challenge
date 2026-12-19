@@ -2,7 +2,7 @@ export const APP_NAME = 'MediSure AI';
 export const APP_TAGLINE = 'Intelligent Health Insurance, Simplified.';
 
 export const API_CONFIG = {
-  baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1',
+  baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api',
   useMocks: (import.meta.env.VITE_USE_MOCKS ?? 'true') !== 'false',
   enableDemoLogin: (import.meta.env.VITE_ENABLE_DEMO_LOGIN ?? 'true') !== 'false',
 };

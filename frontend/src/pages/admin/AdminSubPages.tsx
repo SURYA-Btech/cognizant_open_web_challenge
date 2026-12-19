@@ -22,6 +22,7 @@ import { formatINR } from '@/utils/currency';
 import { formatDate, formatDateTime } from '@/utils/dates';
 import { API_CONFIG } from '@/utils/constants';
 import { useToast } from '@/context/ToastContext';
+import { resetMockStore } from '@/services/mocks/mockApi';
 
 export const CustomerManagement: React.FC = () => {
   const { data: customers = [], isLoading } = useQuery({
@@ -322,28 +323,50 @@ export const AuditLogsPage: React.FC = () => {
   );
 };
 
-export const AdminSettingsPage: React.FC = () => (
-  <div className="max-w-2xl space-y-5">
-    <h2 className="text-xl font-extrabold text-brand-navy">Platform & API Settings</h2>
-    <Card>
-      <CardHeader>
-        <CardTitle>Backend Integration Configuration</CardTitle>
-        <CardDescription>Read from Vite environment variables (.env)</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 text-xs">
-        <div className="flex justify-between rounded-lg bg-slate-50 p-3 border">
-          <span className="font-semibold text-brand-muted">VITE_API_BASE_URL</span>
-          <span className="font-mono font-bold text-brand-navy">{API_CONFIG.baseUrl}</span>
-        </div>
-        <div className="flex justify-between rounded-lg bg-slate-50 p-3 border">
-          <span className="font-semibold text-brand-muted">VITE_USE_MOCKS</span>
-          <StatusBadge status={API_CONFIG.useMocks ? 'Active' : 'Operational'} />
-        </div>
-        <p className="text-[11px] text-brand-muted">
-          Set <code>VITE_USE_MOCKS=false</code> once the FastAPI backend is running to switch all
-          typed service methods to real REST endpoints without redesigning any UI components.
-        </p>
-      </CardContent>
-    </Card>
-  </div>
-);
+export const AdminSettingsPage: React.FC = () => {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const handleReset = async () => {
+    resetMockStore();
+    await queryClient.invalidateQueries();
+    toast({
+      title: 'Demo data reset',
+      description: 'Restored initial PAT1001, bills, requests, and agent logs.',
+      variant: 'success',
+    });
+  };
+  return (
+    <div className="max-w-2xl space-y-5">
+      <h2 className="text-xl font-extrabold text-brand-navy">Platform &amp; API Settings</h2>
+      <Card>
+        <CardHeader>
+          <CardTitle>Backend Integration Configuration</CardTitle>
+          <CardDescription>Read from Vite environment variables (.env)</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          <div className="flex justify-between rounded-lg bg-slate-50 p-3 border">
+            <span className="font-semibold text-brand-muted">VITE_API_BASE_URL</span>
+            <span className="font-mono font-bold text-brand-navy">{API_CONFIG.baseUrl}</span>
+          </div>
+          <div className="flex justify-between rounded-lg bg-slate-50 p-3 border">
+            <span className="font-semibold text-brand-muted">VITE_USE_MOCKS</span>
+            <StatusBadge status={API_CONFIG.useMocks ? 'Active' : 'Operational'} />
+          </div>
+          <p className="text-[11px] text-brand-muted">
+            Set <code>VITE_USE_MOCKS=false</code> once the backend API is running to switch all
+            typed service methods to real REST endpoints without rewriting UI components.
+            No LLM API keys belong in frontend environment variables.
+          </p>
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-brand-muted">
+              Browser-local demo data resets to initial fictional seed records.
+            </span>
+            <Button size="sm" variant="outline" onClick={handleReset}>
+              Reset Demo Data
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

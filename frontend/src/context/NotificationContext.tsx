@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { NotificationItem } from '@/types/customer';
+import type { PatientChatContext } from '@/types/agent';
 import { notificationService } from '@/services/api/corporateService';
 import { AuthContext } from './AuthContext';
 
@@ -10,6 +11,9 @@ interface NotificationContextValue {
   markAllRead: () => Promise<void>;
   assistantOpen: boolean;
   setAssistantOpen: (open: boolean) => void;
+  activePatientContext: PatientChatContext | null;
+  setActivePatientContext: (ctx: PatientChatContext | null) => void;
+  openAssistantWithPatient: (ctx: PatientChatContext) => void;
 }
 
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
@@ -19,6 +23,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const role = auth?.user?.role;
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [activePatientContext, setActivePatientContext] = useState<PatientChatContext | null>(null);
 
   const refresh = useCallback(async () => {
     if (!role) {
@@ -39,11 +44,26 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, [role]);
 
+  const openAssistantWithPatient = useCallback((ctx: PatientChatContext) => {
+    setActivePatientContext(ctx);
+    setAssistantOpen(true);
+  }, []);
+
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
     <NotificationContext.Provider
-      value={{ notifications, unreadCount, refresh, markAllRead, assistantOpen, setAssistantOpen }}
+      value={{
+        notifications,
+        unreadCount,
+        refresh,
+        markAllRead,
+        assistantOpen,
+        setAssistantOpen,
+        activePatientContext,
+        setActivePatientContext,
+        openAssistantWithPatient,
+      }}
     >
       {children}
     </NotificationContext.Provider>

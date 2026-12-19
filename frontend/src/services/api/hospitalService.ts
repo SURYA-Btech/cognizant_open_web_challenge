@@ -1,7 +1,7 @@
 import type { Hospital, PreAuthorization, PreAuthStatus } from '@/types/hospital';
 import { API_CONFIG } from '@/utils/constants';
 import { apiClient, delay } from './client';
-import { mockStore } from '../mocks/mockApi';
+import { mockStore, persistMockStore } from '../mocks/mockApi';
 
 export const hospitalService = {
   async getHospitals(): Promise<Hospital[]> {
@@ -31,6 +31,7 @@ export const hospitalService = {
     hospital.networkStatus = networkStatus;
     hospital.agreementStatus = agreementStatus;
     hospital.cashlessAvailable = networkStatus === 'In-Network' || networkStatus === 'Preferred';
+    persistMockStore();
     return { ...hospital };
   },
 };
@@ -70,6 +71,7 @@ export const authorizationService = {
       ...payload,
     };
     mockStore.preAuths.unshift(item);
+    persistMockStore();
     return item;
   },
 
@@ -89,6 +91,7 @@ export const authorizationService = {
     if (authorizedAmount !== undefined) pa.authorizedAmount = authorizedAmount;
     pa.lastUpdated = new Date().toISOString();
     pa.timeline.push({ step: status, status: status === 'Not Authorized' ? 'warning' : 'completed', date: new Date().toISOString().slice(0, 10) });
+    persistMockStore();
     return { ...pa };
   },
 };

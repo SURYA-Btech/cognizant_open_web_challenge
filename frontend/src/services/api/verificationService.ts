@@ -6,7 +6,7 @@ import type {
 import { API_CONFIG } from '@/utils/constants';
 import { formatDate } from '@/utils/dates';
 import { apiClient, delay } from './client';
-import { mockStore } from '../mocks/mockApi';
+import { mockStore, persistMockStore } from '../mocks/mockApi';
 
 function evaluateMockPatient(input: PatientVerificationInput, batchId?: string): VerificationResult {
   const policy = mockStore.policies.find(
@@ -121,14 +121,15 @@ export const verificationService = {
       id: `LOG-${Date.now()}`,
       traceId: `TRC-${Math.floor(91000 + Math.random() * 8000)}`,
       timestamp: new Date().toISOString(),
-      sourceAgent: 'Hospital Coordination Agent',
-      targetAgent: 'Policy Agent',
+      sourceAgent: 'Hospital AI Agent',
+      targetAgent: 'Policy Verification Agent',
       requestType: 'Single Patient Eligibility Check',
       portal: 'hospital',
       durationMs: 680,
       toolStatus: 'Success',
       summary: `Completed eligibility check ${result.verificationReference} (no PII logged).`,
     });
+    persistMockStore();
     return result;
   },
 
@@ -222,14 +223,15 @@ export const verificationService = {
       id: `LOG-${Date.now()}`,
       traceId: `TRC-${Math.floor(92000 + Math.random() * 7000)}`,
       timestamp: new Date().toISOString(),
-      sourceAgent: 'Hospital Coordination Agent',
-      targetAgent: 'Policy Agent',
+      sourceAgent: 'Hospital AI Agent',
+      targetAgent: 'Policy Verification Agent',
       requestType: `Bulk Eligibility Check (${records.length} Records)`,
       portal: 'hospital',
       durationMs: 1420,
       toolStatus: failedCount > 0 ? 'Warning' : 'Success',
       summary: `Batch ${requestId} processed: ${verifiedCount} verified, ${additionalInfoCount} info required, ${ineligibleCount} expired/out-of-network.`,
     });
+    persistMockStore();
     return batch;
   },
 

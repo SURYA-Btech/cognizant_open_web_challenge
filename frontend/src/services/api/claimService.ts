@@ -1,7 +1,7 @@
 import type { Claim, ClaimStatus, SubmitClaimRequest } from '@/types/claim';
 import { API_CONFIG } from '@/utils/constants';
 import { apiClient, delay } from './client';
-import { mockStore } from '../mocks/mockApi';
+import { mockStore, persistMockStore } from '../mocks/mockApi';
 
 export const claimService = {
   async getClaims(filters?: { customerId?: string; hospitalId?: string }): Promise<Claim[]> {
@@ -76,6 +76,7 @@ export const claimService = {
       read: false,
       link: '/customer/claims',
     });
+    persistMockStore();
     return claim;
   },
 
@@ -119,6 +120,7 @@ export const claimService = {
       outcome: 'Success',
       ipAddress: '10.24.12.8',
     });
+    persistMockStore();
     return { ...claim };
   },
 };

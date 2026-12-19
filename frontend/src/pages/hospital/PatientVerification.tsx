@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Info, Loader2, ShieldCheck } from 'lucide-react';
 import { verificationService } from '@/services/api/verificationService';
+import { patientService } from '@/services/api/patientService';
+import { hospitalRequestService } from '@/services/api/hospitalRequestService';
 import type { PatientVerificationInput, VerificationResult } from '@/types/verification';
 import { INSURANCE_COMPANIES, TREATMENT_CATEGORIES } from '@/utils/constants';
 import { formatINR } from '@/utils/currency';
@@ -13,19 +16,43 @@ import { Input, Label, Select } from '@/components/ui/input';
 import { useToast } from '@/context/ToastContext';
 
 export const PatientVerification: React.FC = () => {
+  const [params] = useSearchParams();
+  const patientIdParam = params.get('patientId');
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const { data: patients = [] } = useQuery({
+    queryKey: ['hospital-patients'],
+    queryFn: () => patientService.getPatients(),
+  });
+
   const [form, setForm] = useState<PatientVerificationInput>({
-    patientId: 'PAT-9001',
-    patientName: 'Arjun Nair',
-    policyNumber: 'MS-10051',
-    dob: '1988-05-14',
+    patientId: 'PAT1001',
+    patientName: 'Aarav Kumar',
+    policyNumber: 'POL1001',
+    dob: '1992-03-14',
     insuranceCompany: INSURANCE_COMPANIES[0],
     treatmentCategory: 'Cardiology',
     admissionType: 'Cashless',
     hospitalId: 'HOSP-01',
   });
+
+  useEffect(() => {
+    if (!patientIdParam || patients.length === 0) return;
+    const match = patients.find((p) => p.id.toUpperCase() === patientIdParam.toUpperCase());
+    if (match) {
+      setForm({
+        patientId: match.id,
+        patientName: match.name,
+        policyNumber: match.policyNumber,
+        dob: match.dob,
+        insuranceCompany: INSURANCE_COMPANIES[0],
+        treatmentCategory: match.treatmentCategory,
+        admissionType: 'Cashless',
+        hospitalId: match.hospitalId,
+      });
+    }
+  }, [patientIdParam, patients]);
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -38,8 +65,17 @@ export const PatientVerification: React.FC = () => {
     setLoading(true);
     try {
       const res = await verificationService.verifySinglePatient(form);
+      await hospitalRequestService.submitHospitalRequest({
+        patientId: form.patientId,
+        patientName: form.patientName,
+        policyNumber: form.policyNumber,
+        requestType: 'Policy Verification',
+        treatmentDescription: `${form.treatmentCategory} (${form.admissionType})`,
+        verificationReference: res.verificationReference,
+      });
       setResult(res);
       await queryClient.invalidateQueries({ queryKey: ['verifications'] });
+      await queryClient.invalidateQueries({ queryKey: ['hospital-requests'] });
       toast({
         title: 'Verification completed',
         description: `Reference ${res.verificationReference}: ${res.verificationStatus}`,
